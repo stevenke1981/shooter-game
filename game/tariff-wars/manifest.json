@@ -1,0 +1,103 @@
+{
+  "name": "Tariff Wars",
+  "slug": "tariff-wars",
+  "template": "platformer.html",
+  "sprites": [
+    {
+      "key": "trump-walk",
+      "source": "D:\\shooter-game\\sprites\\trump-walk",
+      "files": [
+        "assets\\sprites\\trump-walk\\animation.gif",
+        "assets\\sprites\\trump-walk\\raw-sheet-clean.png",
+        "assets\\sprites\\trump-walk\\raw-sheet.png",
+        "assets\\sprites\\trump-walk\\sheet-transparent.png",
+        "assets\\sprites\\trump-walk\\walk-1.png",
+        "assets\\sprites\\trump-walk\\walk-2.png",
+        "assets\\sprites\\trump-walk\\walk-3.png",
+        "assets\\sprites\\trump-walk\\walk-4.png",
+        "assets\\sprites\\trump-walk\\walk-5.png",
+        "assets\\sprites\\trump-walk\\walk-6.png"
+      ]
+    },
+    {
+      "key": "xi-idle",
+      "source": "D:\\shooter-game\\sprites\\xi-idle",
+      "files": [
+        "assets\\sprites\\xi-idle\\animation.gif",
+        "assets\\sprites\\xi-idle\\idle-1.png",
+        "assets\\sprites\\xi-idle\\idle-2.png",
+        "assets\\sprites\\xi-idle\\idle-3.png",
+        "assets\\sprites\\xi-idle\\idle-4.png",
+        "assets\\sprites\\xi-idle\\raw-sheet-clean.png",
+        "assets\\sprites\\xi-idle\\raw-sheet.png",
+        "assets\\sprites\\xi-idle\\sheet-transparent.png"
+      ]
+    },
+    {
+      "key": "xi-walk",
+      "source": "D:\\shooter-game\\sprites\\xi-walk",
+      "files": [
+        "assets\\sprites\\xi-walk\\animation.gif",
+        "assets\\sprites\\xi-walk\\raw-sheet-clean.png",
+        "assets\\sprites\\xi-walk\\raw-sheet.png",
+        "assets\\sprites\\xi-walk\\sheet-transparent.png",
+        "assets\\sprites\\xi-walk\\walk-1.png",
+        "assets\\sprites\\xi-walk\\walk-2.png",
+        "assets\\sprites\\xi-walk\\walk-3.png",
+        "assets\\sprites\\xi-walk\\walk-4.png",
+        "assets\\sprites\\xi-walk\\walk-5.png",
+        "assets\\sprites\\xi-walk\\walk-6.png"
+      ]
+    },
+    {
+      "key": "macron-walk",
+      "source": "D:\\shooter-game\\sprites\\macron-walk",
+      "files": [
+        "assets\\sprites\\macron-walk\\animation.gif",
+        "assets\\sprites\\macron-walk\\raw-sheet-clean.png",
+        "assets\\sprites\\macron-walk\\raw-sheet.png",
+        "assets\\sprites\\macron-walk\\sheet-transparent.png",
+        "assets\\sprites\\macron-walk\\walk-1.png",
+        "assets\\sprites\\macron-walk\\walk-2.png",
+        "assets\\sprites\\macron-walk\\walk-3.png",
+        "assets\\sprites\\macron-walk\\walk-4.png",
+        "assets\\sprites\\macron-walk\\walk-5.png",
+        "assets\\sprites\\macron-walk\\walk-6.png"
+      ]
+    },
+    {
+      "key": "vdl-idle",
+      "source": "D:\\shooter-game\\sprites\\vdl-idle",
+      "files": [
+        "assets\\sprites\\vdl-idle\\animation.gif",
+        "assets\\sprites\\vdl-idle\\idle-1.png",
+        "assets\\sprites\\vdl-idle\\idle-2.png",
+        "assets\\sprites\\vdl-idle\\idle-3.png",
+        "assets\\sprites\\vdl-idle\\idle-4.png",
+        "assets\\sprites\\vdl-idle\\idle-5.png",
+        "assets\\sprites\\vdl-idle\\idle-6.png",
+        "assets\\sprites\\vdl-idle\\idle-7.png",
+        "assets\\sprites\\vdl-idle\\idle-8.png",
+        "assets\\sprites\\vdl-idle\\raw-sheet-clean.png",
+        "assets\\sprites\\vdl-idle\\raw-sheet.png",
+        "assets\\sprites\\vdl-idle\\sheet-transparent.png"
+      ]
+    },
+    {
+      "key": "vdl-walk",
+      "source": "D:\\shooter-game\\sprites\\vdl-walk",
+      "files": [
+        "assets\\sprites\\vdl-walk\\animation.gif",
+        "assets\\sprites\\vdl-walk\\raw-sheet-clean.png",
+        "assets\\sprites\\vdl-walk\\raw-sheet.png",
+        "assets\\sprites\\vdl-walk\\sheet-transparent.png",
+        "assets\\sprites\\vdl-walk\\walk-1.png",
+        "assets\\sprites\\vdl-walk\\walk-2.png",
+        "assets\\sprites\\vdl-walk\\walk-3.png",
+        "assets\\sprites\\vdl-walk\\walk-4.png",
+        "assets\\sprites\\vdl-walk\\walk-5.png",
+        "assets\\sprites\\vdl-walk\\walk-6.png"
+      ]
+    }
+  ]
+}

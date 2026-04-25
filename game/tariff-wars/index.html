@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TARIFF WARS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0c0820; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+    canvas { display: block; image-rendering: pixelated; }
+  </style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.88.2/dist/phaser.min.js"></script>
+<script>
+'use strict';
+
+const W = 800, H = 500;
+const WORLD_W = 3800;
+
+// ── Sprite Registry ───────────────────────────────────────────────────────────
+const SPRITES = [
+  { key: 'trump-idle',   path: 'assets/sprites/trump-idle/sheet-transparent.png',   frameW: 128, frameH: 128 },
+  { key: 'trump-walk',   path: 'assets/sprites/trump-walk/sheet-transparent.png',   frameW: 128, frameH: 128 },
+  { key: 'trump-tariff', path: 'assets/sprites/trump-tariff/sheet-transparent.png', frameW: 128, frameH: 128 },
+  { key: 'xi-idle',      path: 'assets/sprites/xi-idle/sheet-transparent.png',      frameW: 128, frameH: 128 },
+  { key: 'xi-walk',      path: 'assets/sprites/xi-walk/sheet-transparent.png',      frameW: 128, frameH: 128 },
+  { key: 'macron-idle',  path: 'assets/sprites/macron-idle/sheet-transparent.png',  frameW: 128, frameH: 128 },
+  { key: 'macron-walk',  path: 'assets/sprites/macron-walk/sheet-transparent.png',  frameW: 128, frameH: 128 },
+  { key: 'trudeau-idle', path: 'assets/sprites/trudeau-idle/sheet-transparent.png', frameW: 128, frameH: 128 },
+  { key: 'vdl-idle',     path: 'assets/sprites/vdl-idle/sheet-transparent.png',     frameW: 128, frameH: 128 },
+  { key: 'vdl-walk',     path: 'assets/sprites/vdl-walk/sheet-transparent.png',     frameW: 128, frameH: 128 },
+];
+
+// ── Enemy Definitions ─────────────────────────────────────────────────────────
+const ENEMY_DEFS = {
+  trudeau: {
+    idleKey: 'trudeau-idle', walkKey: 'trudeau-idle',
+    name: 'TRUDEAU', flag: '🍁',
+    hp: 60, speed: 65, range: 220, cooldown: 2800,
+    projColor: 0xdd6600, projW: 24, projH: 14, score: 100, scale: 1.35,
+    projLabel: 'SYRUP!', projSpeed: 280, isBoss: false,
+  },
+  macron: {
+    idleKey: 'macron-idle', walkKey: 'macron-walk',
+    name: 'MACRON', flag: '🇫🇷',
+    hp: 90, speed: 70, range: 300, cooldown: 2200,
+    projColor: 0x0044cc, projW: 26, projH: 14, score: 200, scale: 1.4,
+    projLabel: 'EU FINE', projSpeed: 300, isBoss: false,
+  },
+  vdl: {
+    idleKey: 'vdl-idle', walkKey: 'vdl-walk',
+    name: 'VON DER LEYEN', flag: '🇪🇺',
+    hp: 110, speed: 55, range: 270, cooldown: 2500,
+    projColor: 0x003399, projW: 30, projH: 18, score: 250, scale: 1.35,
+    projLabel: 'RULE 99', projSpeed: 270, isBoss: false,
+  },
+  xi: {
+    idleKey: 'xi-idle', walkKey: 'xi-walk',
+    name: 'XI JINPING', flag: '🇨🇳',
+    hp: 280, speed: 90, range: 420, cooldown: 1200,
+    projColor: 0xcc1111, projW: 32, projH: 20, score: 800, scale: 1.55,
+    projLabel: 'BANNED!', projSpeed: 420, isBoss: true,
+  },
+};
+
+// ── Enemy Placements ──────────────────────────────────────────────────────────
+const PLACEMENTS = [
+  { type: 'trudeau', x: 480,  py: 120 },
+  { type: 'trudeau', x: 900,  py: 120 },
+  { type: 'macron',  x: 1300, py: 120 },
+  { type: 'macron',  x: 1800, py: 120 },
+  { type: 'vdl',    x: 2200, py: 120 },
+  { type: 'vdl',    x: 2700, py: 120 },
+  { type: 'xi',     x: 3300, py: 120 },
+];
+
+// ── Platform Definitions ──────────────────────────────────────────────────────
+const PLAT_DEFS = [
+  // Full ground
+  { x: WORLD_W / 2, y: H - 20, w: WORLD_W, h: 40 },
+  // Zone 1 — Canada
+  { x: 310,  y: 370, w: 160, h: 18 },
+  { x: 540,  y: 290, w: 180, h: 18 },
+  { x: 760,  y: 370, w: 150, h: 18 },
+  { x: 980,  y: 300, w: 170, h: 18 },
+  // Zone 2 — France
+  { x: 1200, y: 370, w: 180, h: 18 },
+  { x: 1430, y: 285, w: 165, h: 18 },
+  { x: 1650, y: 370, w: 150, h: 18 },
+  { x: 1880, y: 300, w: 190, h: 18 },
+  // Zone 3 — EU
+  { x: 2100, y: 360, w: 170, h: 18 },
+  { x: 2320, y: 275, w: 175, h: 18 },
+  { x: 2550, y: 370, w: 160, h: 18 },
+  { x: 2780, y: 300, w: 190, h: 18 },
+  // Zone 4 — China (Boss)
+  { x: 3000, y: 370, w: 200, h: 18 },
+  { x: 3200, y: 280, w: 210, h: 18 },
+  { x: 3420, y: 370, w: 200, h: 18 },
+  { x: 3620, y: 290, w: 180, h: 18 },
+];
+
+// ── Boot Scene ────────────────────────────────────────────────────────────────
+class BootScene extends Phaser.Scene {
+  constructor() { super('Boot'); }
+
+  preload() {
+    const bar = this.add.graphics();
+    this.add.text(W / 2, H / 2 - 50, 'TARIFF WARS', {
+      fontSize: '32px', fill: '#ffdd44', fontFamily: 'monospace', fontStyle: 'bold',
+    }).setOrigin(0.5);
+    this.add.text(W / 2, H / 2 - 10, 'Loading...', {
+      fontSize: '14px', fill: '#aaaacc', fontFamily: 'monospace',
+    }).setOrigin(0.5);
+
+    this.load.on('progress', v => {
+      bar.clear()
+        .fillStyle(0x4488ff).fillRect(W * 0.2, H / 2 + 20, W * 0.6 * v, 14)
+        .lineStyle(2, 0xffffff).strokeRect(W * 0.2, H / 2 + 20, W * 0.6, 14);
+    });
+
+    SPRITES.forEach(({ key, path, frameW, frameH }) =>
+      this.load.spritesheet(key, path, { frameWidth: frameW, frameHeight: frameH })
+    );
+  }
+
+  create() {
+    // Player anims
+    this.anims.create({ key: 'anim-trump-idle',   frames: this.anims.generateFrameNumbers('trump-idle',   { start: 0, end: 3 }), frameRate: 5, repeat: -1 });
+    this.anims.create({ key: 'anim-trump-walk',   frames: this.anims.generateFrameNumbers('trump-walk',   { start: 0, end: 5 }), frameRate: 9, repeat: -1 });
+    this.anims.create({ key: 'anim-trump-throw',  frames: this.anims.generateFrameNumbers('trump-tariff', { start: 0, end: 3 }), frameRate: 12, repeat: 0 });
+    // Enemy anims
+    this.anims.create({ key: 'anim-xi-idle',      frames: this.anims.generateFrameNumbers('xi-idle',      { start: 0, end: 3 }), frameRate: 5,  repeat: -1 });
+    this.anims.create({ key: 'anim-xi-walk',      frames: this.anims.generateFrameNumbers('xi-walk',      { start: 0, end: 5 }), frameRate: 9,  repeat: -1 });
+    this.anims.create({ key: 'anim-macron-idle',  frames: this.anims.generateFrameNumbers('macron-idle',  { start: 0, end: 3 }), frameRate: 5,  repeat: -1 });
+    this.anims.create({ key: 'anim-macron-walk',  frames: this.anims.generateFrameNumbers('macron-walk',  { start: 0, end: 5 }), frameRate: 9,  repeat: -1 });
+    this.anims.create({ key: 'anim-trudeau-idle', frames: this.anims.generateFrameNumbers('trudeau-idle', { start: 0, end: 3 }), frameRate: 5,  repeat: -1 });
+    this.anims.create({ key: 'anim-vdl-idle',     frames: this.anims.generateFrameNumbers('vdl-idle',     { start: 0, end: 7 }), frameRate: 6,  repeat: -1 });
+    this.anims.create({ key: 'anim-vdl-walk',     frames: this.anims.generateFrameNumbers('vdl-walk',     { start: 0, end: 5 }), frameRate: 9,  repeat: -1 });
+
+    this.scene.start('Title');
+  }
+}
+
+// ── Title Scene ───────────────────────────────────────────────────────────────
+class TitleScene extends Phaser.Scene {
+  constructor() { super('Title'); }
+
+  create() {
+    // Background
+    const g = this.add.graphics();
+    g.fillGradientStyle(0x060312, 0x060312, 0x12103a, 0x12103a, 1);
+    g.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 90; i++) {
+      this.add.circle(
+        Phaser.Math.Between(0, W), Phaser.Math.Between(0, H * 0.65),
+        Phaser.Math.FloatBetween(0.5, 1.8), 0xffffff, Phaser.Math.FloatBetween(0.3, 0.7)
+      );
+    }
+
+    // Title
+    this.add.text(W / 2, 55, '⚔ TARIFF WARS ⚔', {
+      fontSize: '44px', fill: '#ffdd44', fontFamily: 'Impact',
+      stroke: '#993300', strokeThickness: 7,
+    }).setOrigin(0.5);
+    this.add.text(W / 2, 108, 'Trump  vs  The World', {
+      fontSize: '18px', fill: '#ffaa55', fontFamily: 'monospace',
+    }).setOrigin(0.5);
+
+    // Sprites showcase
+    const show = (key, anim, x, y, sc = 1.3, flip = false) => {
+      const s = this.add.sprite(x, y, key).setScale(sc);
+      s.play(anim); s.setFlipX(flip); return s;
+    };
+    show('trump-idle',   'anim-trump-idle',   130, 310, 1.5);
+    show('trudeau-idle', 'anim-trudeau-idle', 240, 315, 1.2);
+    show('xi-idle',      'anim-xi-idle',      665, 300, 1.5, true);
+    show('macron-idle',  'anim-macron-idle',  570, 315, 1.2, true);
+    show('vdl-idle',     'anim-vdl-idle',     400, 318, 1.1, true);
+
+    // VS
+    this.add.text(W / 2, 290, 'VS', {
+      fontSize: '42px', fill: '#ff3333', fontFamily: 'Impact',
+      stroke: '#ffffff', strokeThickness: 4,
+    }).setOrigin(0.5);
+
+    // Controls table
+    const controls = [
+      ['← →',     'Walk'],
+      ['↑ / Space', 'Jump'],
+      ['Z',        'Fire Tariff Scroll (+25 dmg)'],
+      ['X',        'Fire Bullet (+15 dmg)'],
+    ];
+    this.add.text(W / 2, 365, controls.map(([k, v]) => `${k.padEnd(12)} ${v}`).join('\n'), {
+      fontSize: '12px', fill: '#88aacc', fontFamily: 'monospace', lineSpacing: 5,
+    }).setOrigin(0.5, 0);
+
+    // Blink start prompt
+    const startTxt = this.add.text(W / 2, 450, '▶  PRESS  ENTER  TO  START  ◀', {
+      fontSize: '17px', fill: '#ffdd44', fontFamily: 'monospace', fontStyle: 'bold',
+    }).setOrigin(0.5);
+    this.tweens.add({ targets: startTxt, alpha: 0.15, duration: 550, yoyo: true, repeat: -1 });
+
+    this.input.keyboard.on('keydown-ENTER', () => this.scene.start('Game'));
+    this.input.keyboard.on('keydown-SPACE', () => this.scene.start('Game'));
+  }
+}
+
+// ── Game Scene ────────────────────────────────────────────────────────────────
+class GameScene extends Phaser.Scene {
+  constructor() { super('Game'); }
+
+  create() {
+    this.score          = 0;
+    this.tariffsLaunched = 0;
+    this.playerHp       = 100;
+    this.gameOver       = false;
+    this.lastTariff     = 0;
+    this.lastBullet     = 0;
+    this.projCounter    = 0;
+    this.enemies        = [];
+
+    this._buildBackground();
+    this._buildPlatforms();
+    this._prebakeTextures();
+    this._buildPlayer();
+    this._buildEnemies();
+    this._buildProjectileGroups();
+    this._buildHUD();
+    this._buildKeys();
+
+    // Camera
+    this.cameras.main.setBounds(0, 0, WORLD_W, H);
+    this.cameras.main.startFollow(this.player, true, 0.09, 0.09);
+    this.physics.world.setBounds(0, 0, WORLD_W, H + 200);
+  }
+
+  // ── World ──────────────────────────────────────────────────────────────────
+
+  _buildBackground() {
+    const g = this.add.graphics();
+
+    // Sky gradient
+    g.fillGradientStyle(0x060214, 0x060214, 0x14104a, 0x14104a, 1);
+    g.fillRect(0, 0, WORLD_W, H);
+
+    // Stars
+    for (let i = 0; i < 350; i++) {
+      const r = Phaser.Math.FloatBetween(0.4, 1.8);
+      const a = Phaser.Math.FloatBetween(0.3, 0.8);
+      this.add.circle(Phaser.Math.Between(0, WORLD_W), Phaser.Math.Between(0, H * 0.62), r, 0xffffff, a);
+    }
+
+    // City silhouettes
+    g.fillStyle(0x0a0620);
+    let bx = 0;
+    while (bx < WORLD_W) {
+      const bw = Phaser.Math.Between(32, 100);
+      const bh = Phaser.Math.Between(55, 190);
+      g.fillRect(bx, H - 40 - bh, bw, bh);
+      bx += bw + Phaser.Math.Between(3, 18);
+    }
+
+    // Ground surface line
+    g.fillStyle(0x3a2a7a);
+    g.fillRect(0, H - 44, WORLD_W, 6);
+    g.fillStyle(0x251660);
+    g.fillRect(0, H - 40, WORLD_W, 40);
+
+    // Zone labels
+    [['🍁 CANADA', 700], ['🇫🇷 FRANCE', 1550], ['🇪🇺 EU HQ', 2500], ['🇨🇳 BEIJING', 3300]].forEach(([lbl, x]) => {
+      this.add.text(x, H - 72, lbl, { fontSize: '11px', fill: '#443355', fontFamily: 'monospace' }).setOrigin(0.5);
+    });
+  }
+
+  _buildPlatforms() {
+    // Use StaticGroup with manually-set body sizes.
+    // staticGroup.create() makes a 1×1 'px' sprite; body.setSize(w,h) + reset
+    // correctly positions the static body in the RTree for all collider types.
+    this.platforms = this.physics.add.staticGroup();
+
+    PLAT_DEFS.forEach(({ x, y, w, h }) => {
+      this.add.rectangle(x, y, w, h, 0x4a2a8a);
+      if (h <= 20) this.add.rectangle(x, y - h / 2 + 3, w, 5, 0x8855cc);
+
+      const tile = this.platforms.create(x, y, 'px');
+      tile.setAlpha(0);
+      tile.body.setSize(w, h);
+      tile.body.reset(x, y);
+    });
+  }
+
+  _prebakeTextures() {
+    // Player projectiles
+    this._makeTexture('tx-tariff', (g) => {
+      g.fillStyle(0xcc8800).fillRect(0, 0, 32, 14);
+      g.fillStyle(0xffdd44).fillRect(2, 2, 28, 10);
+      g.fillStyle(0xcc8800).fillCircle(0, 7, 7).fillCircle(32, 7, 7);
+    }, 32, 14);
+
+    this._makeTexture('tx-bullet', (g) => {
+      g.fillStyle(0xffffaa).fillCircle(6, 6, 6);
+      g.fillStyle(0xffffff, 0.6).fillCircle(4, 4, 3);
+    }, 12, 12);
+
+    // Enemy projectiles
+    Object.entries(ENEMY_DEFS).forEach(([type, def]) => {
+      this._makeTexture(`tx-eproj-${type}`, (g) => {
+        g.fillStyle(def.projColor).fillRect(0, 0, def.projW, def.projH);
+        g.fillStyle(0xffffff, 0.25).fillRect(2, 2, def.projW - 4, Math.floor(def.projH / 2) - 1);
+        g.lineStyle(1, 0xffffff, 0.4).strokeRect(0, 0, def.projW, def.projH);
+      }, def.projW, def.projH);
+    });
+
+    // Death flash texture
+    this._makeTexture('tx-flash', (g) => {
+      g.fillStyle(0xffffff, 0.9).fillCircle(20, 20, 20);
+    }, 40, 40);
+  }
+
+  _makeTexture(key, drawFn, w, h) {
+    if (this.textures.exists(key)) return;
+    const g = this.add.graphics();
+    drawFn(g);
+    g.generateTexture(key, w, h);
+    g.destroy();
+  }
+
+  // ── Player ─────────────────────────────────────────────────────────────────
+
+  _buildPlayer() {
+    this.player = this.physics.add.sprite(100, H - 250, 'trump-idle');
+    this.player.setScale(1.5).setCollideWorldBounds(true).setGravityY(180);
+    this.player.play('anim-trump-idle');
+    this.physics.add.collider(this.player, this.platforms);
+
+    this.player._isThrowing = false;
+    this.player.on('animationcomplete-anim-trump-throw', () => {
+      this.player._isThrowing = false;
+    });
+  }
+
+  // ── Enemies ────────────────────────────────────────────────────────────────
+
+  _buildEnemies() {
+    PLACEMENTS.forEach(({ type, x, py }) => {
+      const def = ENEMY_DEFS[type];
+      // Spawn above ground so arcade physics can land them cleanly.
+      // Embedded spawns (body bottom > ground top) don't resolve in Phaser arcade.
+      const y = 150;
+
+      const sprite = this.physics.add.sprite(x, y, def.idleKey);
+      sprite.setScale(def.scale).setCollideWorldBounds(true).setGravityY(180);
+      sprite.play(`anim-${def.idleKey}`);
+      // Individual collider — same pattern as the player, guaranteed to work
+      this.physics.add.collider(sprite, this.platforms);
+
+      // HP bar elements
+      const barW = 64;
+      const hpBg  = this.add.rectangle(x, y - 72, barW, 9, 0x330000).setDepth(5);
+      const hpBar = this.add.rectangle(x - barW / 2, y - 72, barW, 9, 0x22cc44).setOrigin(0, 0.5).setDepth(6);
+      const nameLabel = this.add.text(x, y - 84, `${def.flag} ${def.name}`, {
+        fontSize: def.isBoss ? '12px' : '9px',
+        fill: def.isBoss ? '#ffdd44' : '#ccccff',
+        fontFamily: 'monospace', fontStyle: 'bold',
+        stroke: '#000000', strokeThickness: 2,
+      }).setOrigin(0.5).setDepth(7);
+
+      const e = {
+        sprite, type, def,
+        hp: def.hp, maxHp: def.hp,
+        lastAttack: 0,
+        patrolDir: 1,
+        patrolLeft:  x - 130,
+        patrolRight: x + 130,
+        hpBg, hpBar, nameLabel,
+        barW,
+      };
+
+      sprite._enemyRef = e;
+      this.enemies.push(e);
+    });
+  }
+
+  // ── Projectile Groups ──────────────────────────────────────────────────────
+
+  _buildProjectileGroups() {
+    this.playerBullets = this.physics.add.group();
+    this.enemyBullets  = this.physics.add.group();
+
+    this.physics.add.overlap(this.player,                          this.enemyBullets,  this._onPlayerHit,  null, this);
+    this.physics.add.overlap(this.enemies.map(e => e.sprite),     this.playerBullets, this._onEnemyHit,   null, this);
+    // Player bullets fly through platforms to reach enemies above — no platform collider.
+    // Enemy bullets are blocked by platforms so they don't pass through floors.
+    this.physics.add.collider(this.enemyBullets, this.platforms, (b) => this._destroyBullet(b));
+  }
+
+  // ── HUD ────────────────────────────────────────────────────────────────────
+
+  _buildHUD() {
+    // Panel
+    this.add.rectangle(W / 2, 24, W, 48, 0x000011, 0.8).setScrollFactor(0).setDepth(20);
+
+    // HP
+    this.add.text(10, 7, 'HP', { fontSize: '11px', fill: '#ff5555', fontFamily: 'monospace' }).setScrollFactor(0).setDepth(21);
+    this.hpBg   = this.add.rectangle(42, 15, 130, 14, 0x440000).setScrollFactor(0).setOrigin(0, 0.5).setDepth(21);
+    this.hpFill = this.add.rectangle(42, 15, 130, 14, 0xff3344).setScrollFactor(0).setOrigin(0, 0.5).setDepth(22);
+    this.hpTxt  = this.add.text(176, 7, '100', { fontSize: '11px', fill: '#ffaaaa', fontFamily: 'monospace' }).setScrollFactor(0).setDepth(21);
+
+    // Score
+    this.scoreTxt = this.add.text(W / 2, 5, 'SCORE: 0', {
+      fontSize: '17px', fill: '#ffdd44', fontFamily: 'monospace', fontStyle: 'bold',
+    }).setScrollFactor(0).setOrigin(0.5, 0).setDepth(21);
+
+    // Tariff counter
+    this.tariffTxt = this.add.text(W - 10, 5, '💰 TARIFFS: 0', {
+      fontSize: '11px', fill: '#ffaa44', fontFamily: 'monospace',
+    }).setScrollFactor(0).setOrigin(1, 0).setDepth(21);
+
+    // Footer controls
+    this.add.text(W / 2, H - 12, '← → Move    ↑/Space Jump    Z Tariff Scroll    X Bullet', {
+      fontSize: '10px', fill: '#332244', fontFamily: 'monospace',
+    }).setScrollFactor(0).setOrigin(0.5, 1).setDepth(20);
+  }
+
+  _buildKeys() {
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keys = {
+      left:  this.input.keyboard.addKey(K.LEFT),
+      right: this.input.keyboard.addKey(K.RIGHT),
+      up:    this.input.keyboard.addKey(K.UP),
+      a:     this.input.keyboard.addKey(K.A),
+      d:     this.input.keyboard.addKey(K.D),
+      w:     this.input.keyboard.addKey(K.W),
+      space: this.input.keyboard.addKey(K.SPACE),
+      z:     this.input.keyboard.addKey(K.Z),
+      x:     this.input.keyboard.addKey(K.X),
+    };
+  }
+
+  // ── Update Loop ────────────────────────────────────────────────────────────
+
+  update(time) {
+    if (this.gameOver) return;
+    this._updatePlayer(time);
+    this._updateEnemies(time);
+    this._syncBulletLabels();
+    this._updateHUD();
+  }
+
+  _updatePlayer(time) {
+    const p = this.player;
+    const k = this.keys;
+    const onGround = p.body.blocked.down;
+    const dir = p.flipX ? -1 : 1;
+
+    const goLeft  = k.left.isDown  || k.a.isDown;
+    const goRight = k.right.isDown || k.d.isDown;
+    const doJump  = Phaser.Input.Keyboard.JustDown(k.up) ||
+                    Phaser.Input.Keyboard.JustDown(k.w)  ||
+                    Phaser.Input.Keyboard.JustDown(k.space);
+    const doTariff = Phaser.Input.Keyboard.JustDown(k.z);
+    const doBullet = Phaser.Input.Keyboard.JustDown(k.x);
+
+    if (!p._isThrowing) {
+      if (goLeft)       { p.setVelocityX(-250); p.setFlipX(true);  p.play('anim-trump-walk', true); }
+      else if (goRight) { p.setVelocityX(250);  p.setFlipX(false); p.play('anim-trump-walk', true); }
+      else              { p.setVelocityX(0);    p.play('anim-trump-idle', true); }
+    } else {
+      p.setVelocityX(0);
+    }
+
+    if (doJump && onGround) p.setVelocityY(-580);
+
+    // Tariff scroll (Z) — longer cooldown, higher damage
+    if (doTariff && !p._isThrowing && time - this.lastTariff > 550) {
+      this.lastTariff = time;
+      this.tariffsLaunched++;
+      p._isThrowing = true;
+      p.play('anim-trump-throw');
+      const fx = p.x + (p.flipX ? -50 : 50);
+      this._spawnPlayerBullet('tx-tariff', fx, p.y - 28, p.flipX ? -1 : 1, 480, -60, 25, 'TARIFF!', '#ffdd44');
+    }
+
+    // Bullet (X) — faster, less damage
+    if (doBullet && time - this.lastBullet > 280) {
+      this.lastBullet = time;
+      const fx = p.x + (p.flipX ? -44 : 44);
+      this._spawnPlayerBullet('tx-bullet', fx, p.y - 24, p.flipX ? -1 : 1, 720, 80, 15, '●', '#ffffff');
+    }
+  }
+
+  _spawnPlayerBullet(texKey, x, y, dir, speed, gravY, dmg, label, labelColor) {
+    const b = this.physics.add.image(x, y, texKey);
+    b.setData('dmg', dmg);
+
+    const lbl = this.add.text(x, y - 14, label, {
+      fontSize: '10px', fill: labelColor, fontFamily: 'monospace', fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(10);
+    b.setData('lbl', lbl);
+
+    // Add to group BEFORE setting velocity — physics group resets velocity on add.
+    this.playerBullets.add(b);
+    b.setFlipX(dir < 0).setVelocityX(dir * speed).setGravityY(gravY);
+
+    this.time.delayedCall(2800, () => this._destroyBullet(b));
+    return b;
+  }
+
+  _updateEnemies(time) {
+    this.enemies.forEach(e => {
+      if (!e.sprite.active) return;
+
+      const sp = e.sprite;
+      const def = e.def;
+      const dx = this.player.x - sp.x;
+      const dist = Math.abs(dx);
+
+      // Update UI elements
+      const pct = e.hp / e.maxHp;
+      const bw = e.barW * pct;
+      e.hpBg.setPosition(sp.x, sp.y - 72);
+      e.hpBar.setPosition(sp.x - e.barW / 2, sp.y - 72).setSize(bw, 9);
+      e.hpBar.setFillStyle(pct > 0.5 ? 0x22cc44 : pct > 0.25 ? 0xffaa00 : 0xff2200);
+      e.nameLabel.setPosition(sp.x, sp.y - 84);
+
+      if (dist < def.range) {
+        // Attack state — face player and shoot
+        sp.setVelocityX(0);
+        sp.setFlipX(dx < 0);
+        sp.play(`anim-${def.idleKey}`, true);
+
+        if (time - e.lastAttack > def.cooldown) {
+          e.lastAttack = time;
+          this._enemyFire(e, dx > 0 ? 1 : -1);
+        }
+      } else {
+        // Patrol
+        if (sp.x <= e.patrolLeft)  e.patrolDir =  1;
+        if (sp.x >= e.patrolRight) e.patrolDir = -1;
+        sp.setVelocityX(def.speed * e.patrolDir);
+        sp.setFlipX(e.patrolDir < 0);
+        const walkAnim = `anim-${def.walkKey}`;
+        sp.play(walkAnim, true);
+      }
+    });
+  }
+
+  _enemyFire(e, dir) {
+    const def = e.def;
+    const startX = e.sprite.x + dir * 44;
+    const startY = e.sprite.y - 30;
+
+    const b = this.physics.add.image(startX, startY, `tx-eproj-${e.type}`);
+    b.setData('dmg', def.isBoss ? 22 : 13);
+
+    const lbl = this.add.text(startX, startY - 14, def.projLabel, {
+      fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace',
+      stroke: '#000000', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(10);
+    b.setData('lbl', lbl);
+
+    // Add to group BEFORE setting velocity — physics group resets velocity on add.
+    this.enemyBullets.add(b);
+    b.setFlipX(dir < 0).setVelocityX(dir * def.projSpeed).setGravityY(-70);
+    this.time.delayedCall(3000, () => this._destroyBullet(b));
+
+    if (def.isBoss) this.cameras.main.shake(70, 0.006);
+  }
+
+  // ── Collision Handlers ─────────────────────────────────────────────────────
+
+  _onPlayerHit(player, bullet) {
+    if (!bullet.active) return;
+    const dmg = bullet.getData('dmg') || 10;
+    this._destroyBullet(bullet);
+
+    this.playerHp = Math.max(0, this.playerHp - dmg);
+    player.setTint(0xff3333);
+    this.cameras.main.shake(90, 0.012);
+    this.time.delayedCall(180, () => player.clearTint());
+
+    this._floatText(player.x, player.y - 55, `-${dmg}`, '#ff4444', 20);
+    if (this.playerHp <= 0) this._triggerGameOver(false);
+  }
+
+  _onEnemyHit(enemySprite, bullet) {
+    if (!bullet.active || !enemySprite.active) return;
+    const e = enemySprite._enemyRef;
+    if (!e) return;
+    const dmg = bullet.getData('dmg') || 20;
+    this._destroyBullet(bullet);
+
+    e.hp -= dmg;
+    enemySprite.setTint(0xff1111);
+    this.time.delayedCall(120, () => { if (enemySprite.active) enemySprite.clearTint(); });
+    this._floatText(enemySprite.x, enemySprite.y - 90, `-${dmg}`, '#ffff44', 18);
+
+    if (e.hp <= 0) this._killEnemy(e);
+  }
+
+  _killEnemy(e) {
+    const sp = e.sprite;
+    this.score += e.def.score;
+
+    // Death flash
+    const flash = this.add.image(sp.x, sp.y, 'tx-flash').setAlpha(1).setScale(4).setDepth(15);
+    this.tweens.add({ targets: flash, alpha: 0, scaleX: 8, scaleY: 8, duration: 400, onComplete: () => flash.destroy() });
+
+    // KO text
+    const ko = this.add.text(sp.x, sp.y, 'K.O.!', {
+      fontSize: '34px', fill: '#ffffff', fontFamily: 'Impact',
+      stroke: '#ff0000', strokeThickness: 6,
+    }).setOrigin(0.5).setDepth(16);
+    this.tweens.add({ targets: ko, y: sp.y - 60, alpha: 0, scaleX: 1.8, scaleY: 1.8, duration: 900, onComplete: () => ko.destroy() });
+
+    // Score popup
+    this._floatText(sp.x, sp.y - 40, `+${e.def.score}`, '#ffdd44', 28);
+
+    // Cleanup UI
+    e.hpBg.destroy();
+    e.hpBar.destroy();
+    e.nameLabel.destroy();
+
+    // Remove from enemy list
+    const idx = this.enemies.indexOf(e);
+    if (idx !== -1) this.enemies.splice(idx, 1);
+
+    sp.destroy();
+
+    if (e.def.isBoss) {
+      this.time.delayedCall(1000, () => this._triggerGameOver(true));
+    }
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+
+  _destroyBullet(b) {
+    if (!b || !b.active) return;
+    b.getData('lbl')?.destroy();
+    b.destroy();
+  }
+
+  _syncBulletLabels() {
+    const all = [...this.playerBullets.getChildren(), ...this.enemyBullets.getChildren()];
+    all.forEach(b => {
+      if (!b.active) return;
+      const lbl = b.getData('lbl');
+      if (lbl) lbl.setPosition(b.x, b.y - 14);
+    });
+  }
+
+  _floatText(x, y, msg, color, size = 16) {
+    const t = this.add.text(x, y, msg, {
+      fontSize: `${size}px`, fill: color, fontFamily: 'monospace', fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(18);
+    this.tweens.add({ targets: t, y: y - 60, alpha: 0, duration: 900, onComplete: () => t.destroy() });
+  }
+
+  _updateHUD() {
+    const pct = this.playerHp / 100;
+    this.hpFill.setSize(130 * pct, 14);
+    this.hpFill.setFillStyle(pct > 0.5 ? 0x33cc44 : pct > 0.25 ? 0xffaa00 : 0xff2200);
+    this.hpTxt.setText(Math.ceil(this.playerHp));
+    this.scoreTxt.setText(`SCORE: ${this.score}`);
+    this.tariffTxt.setText(`💰 TARIFFS: ${this.tariffsLaunched}`);
+  }
+
+  // ── Game Over ──────────────────────────────────────────────────────────────
+
+  _triggerGameOver(won) {
+    this.gameOver = true;
+    this.player.setVelocity(0, 0);
+
+    // Overlay
+    this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.8).setScrollFactor(0).setDepth(30);
+
+    if (won) {
+      this.cameras.main.flash(600, 255, 220, 0);
+      this.add.text(W / 2, H / 2 - 95, '🏆  AMERICA WINS!  🏆', {
+        fontSize: '38px', fill: '#ffdd44', fontFamily: 'Impact',
+        stroke: '#996600', strokeThickness: 7,
+      }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+      this.add.text(W / 2, H / 2 - 42, 'Xi Jinping has been defeated!\nTariff Wars are over — for now.', {
+        fontSize: '15px', fill: '#ffffcc', fontFamily: 'monospace', align: 'center', lineSpacing: 6,
+      }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+    } else {
+      this.cameras.main.flash(600, 200, 0, 0);
+      this.add.text(W / 2, H / 2 - 95, '💸  TRADE WAR LOST!  💸', {
+        fontSize: '36px', fill: '#ff4444', fontFamily: 'Impact',
+        stroke: '#880000', strokeThickness: 7,
+      }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+      this.add.text(W / 2, H / 2 - 42, 'The world hit back.\nMaybe lower the tariffs?', {
+        fontSize: '15px', fill: '#ffaaaa', fontFamily: 'monospace', align: 'center', lineSpacing: 6,
+      }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+    }
+
+    this.add.text(W / 2, H / 2 + 20, `FINAL SCORE:  ${this.score}`, {
+      fontSize: '22px', fill: '#ffdd44', fontFamily: 'monospace', fontStyle: 'bold',
+    }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+
+    this.add.text(W / 2, H / 2 + 58, `Tariffs launched: ${this.tariffsLaunched}`, {
+      fontSize: '13px', fill: '#aaaacc', fontFamily: 'monospace',
+    }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+
+    const restartTxt = this.add.text(W / 2, H / 2 + 108, '▶  PRESS ENTER TO PLAY AGAIN  ◀', {
+      fontSize: '16px', fill: '#ffffff', fontFamily: 'monospace', fontStyle: 'bold',
+    }).setScrollFactor(0).setOrigin(0.5).setDepth(31);
+    this.tweens.add({ targets: restartTxt, alpha: 0.15, duration: 500, yoyo: true, repeat: -1 });
+
+    this.input.keyboard.once('keydown-ENTER', () => this.scene.restart());
+    this.input.keyboard.once('keydown-SPACE', () => this.scene.restart());
+  }
+}
+
+// ── Phaser Config ─────────────────────────────────────────────────────────────
+window.__game = new Phaser.Game({
+  type:   Phaser.AUTO,
+  width:  W,
+  height: H,
+  backgroundColor: '#0c0820',
+  pixelArt:  true,
+  antialias: false,
+  scene: [BootScene, TitleScene, GameScene],
+  physics: {
+    default: 'arcade',
+    arcade:  { gravity: { y: 400 }, debug: false },
+  },
+});
+</script>
+</body>
+</html>
