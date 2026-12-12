@@ -219,6 +219,16 @@ class GameScene extends Phaser.Scene {
     this.gameOver       = false;
     this.lastTariff     = 0;
     this.lastBullet     = 0;
+    this.jumpsLeft      = 2;
+    this.combo          = 0;
+    this.comboTimer     = null;
+    this.lastSpecial    = 0;
+    this.specialCooldown= 15000;
+    this.lastSpit       = 0;
+    this.lastBoomerang  = 0;
+    this.rageMode       = false;
+    this.rageTimer      = null;
+    this.boomerangs     = [];
     this.projCounter    = 0;
     this.enemies        = [];
 
@@ -313,6 +323,20 @@ class GameScene extends Phaser.Scene {
         g.lineStyle(1, 0xffffff, 0.4).strokeRect(0, 0, def.projW, def.projH);
       }, def.projW, def.projH);
     });
+
+    // Spit texture (green drool ball)
+    this._makeTexture('tx-spit', (g) => {
+      g.fillStyle(0x22dd55, 1).fillCircle(10, 10, 10);
+      g.fillStyle(0x88ffaa, 0.7).fillCircle(7, 7, 5);
+      g.fillStyle(0x00ff44, 0.4).fillCircle(13, 13, 4);
+    }, 20, 20);
+
+    // Boomerang texture
+    this._makeTexture('tx-boom', (g) => {
+      g.fillStyle(0xffaa22).fillRect(0, 6, 36, 8);
+      g.fillStyle(0xffdd88).fillRect(2, 8, 32, 4);
+      g.fillStyle(0xff8800).fillCircle(0, 10, 8).fillCircle(36, 10, 8);
+    }, 36, 20);
 
     // Death flash texture
     this._makeTexture('tx-flash', (g) => {
@@ -415,14 +439,85 @@ class GameScene extends Phaser.Scene {
     }).setScrollFactor(0).setOrigin(0.5, 0).setDepth(21);
 
     // Tariff counter
+    this.comboTxt = this.add.text(W / 2 + 150, 5, '', {
+      fontSize: '14px', fill: '#ff44ff', fontFamily: 'monospace', fontStyle: 'bold',
+    }).setScrollFactor(0).setOrigin(0, 0).setDepth(21);
+    this.specialTxt = this.add.text(W - 10, 22, 'S: READY', {
+      fontSize: '10px', fill: '#44ffff', fontFamily: 'monospace',
+    }).setScrollFactor(0).setOrigin(1, 0).setDepth(21);
     this.tariffTxt = this.add.text(W - 10, 5, '💰 TARIFFS: 0', {
       fontSize: '11px', fill: '#ffaa44', fontFamily: 'monospace',
     }).setScrollFactor(0).setOrigin(1, 0).setDepth(21);
 
     // Footer controls
-    this.add.text(W / 2, H - 12, '← → Move    ↑/Space Jump    Z Tariff Scroll    X Bullet', {
+    this.add.text(W / 2, H - 12, '← → Move  ↑x2=DblJump  Z Tariff  X Bullet  C Spit☠  V Boomerang🪃  S Storm  R Rage🔥', {
       fontSize: '10px', fill: '#332244', fontFamily: 'monospace',
     }).setScrollFactor(0).setOrigin(0.5, 1).setDepth(20);
+  }
+
+  _launchBoomerang() {
+    const p = this.player;
+    const dir = p.flipX ? -1 : 1;
+    const b = this.physics.add.image(p.x + dir * 30, p.y - 30, 'tx-boom');
+    b.setData('dmg', this.rageMode ? 40 : 25);
+    b.setData('dir', dir);
+    b.setData('startX', p.x);
+    b.setData('returning', false);
+    const lbl = this.add.text(b.x, b.y - 14, '🪃 BOOM!', {
+      fontSize: '11px', fill: '#ffaa00', fontFamily: 'monospace', fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(10);
+    b.setData('lbl', lbl);
+    this.playerBullets.add(b);
+    b.setVelocityX(dir * 550);
+    b.setGravityY(-200);
+    this.boomerangs.push(b);
+    this._floatText(p.x, p.y - 60, '🪃 BOOMERANG!', '#ffaa00', 20);
+  }
+
+  _updateBoomerangs() {
+    this.boomerangs = this.boomerangs.filter(b => b.active);
+    this.boomerangs.forEach(b => {
+      if (!b.active) return;
+      const dir = b.getData('dir');
+      const startX = b.getData('startX');
+      const returning = b.getData('returning');
+      // Start returning after 400px travel
+      if (!returning && Math.abs(b.x - startX) > 400) {
+        b.setData('returning', true);
+      }
+      if (b.getData('returning')) {
+        const dx = this.player.x - b.x;
+        b.setVelocityX(dx * 3);
+        // Destroy when it reaches player
+        if (Math.abs(dx) < 30 && Math.abs(this.player.y - b.y) < 60) {
+          this._destroyBullet(b);
+        }
+      }
+    });
+  }
+
+  _spawnPowerup(x, y) {
+    const types = [
+      { label: '❤️ +30 HP', color: 0xff4488, action: s => { this.playerHp = Math.min(100, this.playerHp + 30); } },
+      { label: '⚡ SPEED', color: 0xffff00, action: s => { this.player.setVelocityX(this.player.body.velocity.x * 1.5); this.time.delayedCall(5000, () => {}); } },
+      { label: '🛡 SHIELD 3s', color: 0x44ffff, action: s => { s._shielded = true; this.time.delayedCall(3000, () => { s._shielded = false; }); } },
+    ];
+    const t = types[Math.floor(Math.random() * types.length)];
+    const pw = this.add.text(x, y, t.label, {
+      fontSize: '14px', fill: '#ffffff', fontFamily: 'monospace', fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 3, backgroundColor: '#00000088', padding: { x: 4, y: 2 }
+    }).setOrigin(0.5).setDepth(12);
+    this.tweens.add({ targets: pw, y: y - 30, alpha: 0.85, duration: 400 });
+    this.physics.add.existing(pw);
+    pw.body.setGravityY(200);
+    this.physics.add.collider(pw, this.platforms);
+    this.physics.add.overlap(this.player, pw, () => {
+      t.action(this.player);
+      this._floatText(this.player.x, this.player.y - 60, t.label + ' GET!', '#ffffff', 16);
+      pw.destroy();
+    });
+    this.time.delayedCall(6000, () => { if (pw.active) pw.destroy(); });
   }
 
   _buildKeys() {
@@ -437,6 +532,10 @@ class GameScene extends Phaser.Scene {
       space: this.input.keyboard.addKey(K.SPACE),
       z:     this.input.keyboard.addKey(K.Z),
       x:     this.input.keyboard.addKey(K.X),
+      s:     this.input.keyboard.addKey(K.S),
+      c:     this.input.keyboard.addKey(K.C),
+      v:     this.input.keyboard.addKey(K.V),
+      r:     this.input.keyboard.addKey(K.R),
     };
   }
 
@@ -447,6 +546,7 @@ class GameScene extends Phaser.Scene {
     this._updatePlayer(time);
     this._updateEnemies(time);
     this._syncBulletLabels();
+    this._updateBoomerangs();
     this._updateHUD();
   }
 
@@ -462,17 +562,26 @@ class GameScene extends Phaser.Scene {
                     Phaser.Input.Keyboard.JustDown(k.w)  ||
                     Phaser.Input.Keyboard.JustDown(k.space);
     const doTariff = Phaser.Input.Keyboard.JustDown(k.z);
+    const doSpecial   = Phaser.Input.Keyboard.JustDown(k.s);
+    const doSpit      = Phaser.Input.Keyboard.JustDown(k.c);
+    const doBoomerang = Phaser.Input.Keyboard.JustDown(k.v);
+    const doRage      = Phaser.Input.Keyboard.JustDown(k.r);
     const doBullet = Phaser.Input.Keyboard.JustDown(k.x);
 
     if (!p._isThrowing) {
-      if (goLeft)       { p.setVelocityX(-250); p.setFlipX(true);  p.play('anim-trump-walk', true); }
-      else if (goRight) { p.setVelocityX(250);  p.setFlipX(false); p.play('anim-trump-walk', true); }
+      if (goLeft)       { p.setFlipX(true);  p.play('anim-trump-walk', true); }
+      else if (goRight) { p.setFlipX(false); p.play('anim-trump-walk', true); }
       else              { p.setVelocityX(0);    p.play('anim-trump-idle', true); }
     } else {
       p.setVelocityX(0);
     }
 
-    if (doJump && onGround) p.setVelocityY(-580);
+    if (onGround) this.jumpsLeft = 2;
+    if (doJump && this.jumpsLeft > 0) {
+      p.setVelocityY(-580);
+      this.jumpsLeft--;
+      if (!onGround) this._floatText(p.x, p.y - 30, '✈ DOUBLE JUMP', '#aaddff', 13);
+    }
 
     // Tariff scroll (Z) — longer cooldown, higher damage
     if (doTariff && !p._isThrowing && time - this.lastTariff > 550) {
@@ -481,14 +590,79 @@ class GameScene extends Phaser.Scene {
       p._isThrowing = true;
       p.play('anim-trump-throw');
       const fx = p.x + (p.flipX ? -50 : 50);
-      this._spawnPlayerBullet('tx-tariff', fx, p.y - 28, p.flipX ? -1 : 1, 480, -60, 25, 'TARIFF!', '#ffdd44');
+      this._spawnPlayerBullet('tx-tariff', fx, p.y - 28, p.flipX ? -1 : 1, 480, -60, this.rageMode ? 50 : 25, 'TARIFF!', '#ffdd44');
+    }
+
+    // Spit (C) — Poison arc, slows and poisons enemies
+    if (doSpit && time - this.lastSpit > 600) {
+      this.lastSpit = time;
+      const dir = p.flipX ? -1 : 1;
+      const b = this.physics.add.image(p.x + dir * 40, p.y - 20, 'tx-spit');
+      b.setData('dmg', this.rageMode ? 20 : 10);
+      b.setData('poison', true);
+      const lbl = this.add.text(b.x, b.y - 14, '💦 PTUI!', {
+        fontSize: '11px', fill: '#44ff88', fontFamily: 'monospace', fontStyle: 'bold',
+        stroke: '#000000', strokeThickness: 2,
+      }).setOrigin(0.5).setDepth(10);
+      b.setData('lbl', lbl);
+      this.playerBullets.add(b);
+      b.setVelocityX(dir * (this.rageMode ? 700 : 500));
+      b.setVelocityY(-120);
+      b.setGravityY(350);
+      this.time.delayedCall(2200, () => this._destroyBullet(b));
+    }
+
+    // Boomerang (V) — comes back, hits multiple times
+    if (doBoomerang && time - this.lastBoomerang > 3500) {
+      this.lastBoomerang = time;
+      this._launchBoomerang();
+    }
+
+    // Rage Mode (R) — 5s buff: 2x speed, 2x damage, red glow
+    if (doRage && !this.rageMode) {
+      this.rageMode = true;
+      p.setTint(0xff4400);
+      this._floatText(p.x, p.y - 80, '🔥 RAGE MODE!', '#ff4400', 28);
+      this.cameras.main.shake(200, 0.015);
+      if (this.rageTimer) this.rageTimer.remove();
+      this.rageTimer = this.time.delayedCall(5000, () => {
+        this.rageMode = false;
+        if (p.active) p.clearTint();
+        this._floatText(p.x, p.y - 60, 'Rage Over', '#888888', 16);
+      });
+    }
+
+    // Speed boost during rage
+    if (!p._isThrowing) {
+      const speed = this.rageMode ? 380 : 250;
+      if (goLeft)       { p.setVelocityX(-speed); }
+      else if (goRight) { p.setVelocityX(speed);  }
+    }
+
+    // Special (S) — Tariff Storm: damages all visible enemies
+    if (doSpecial && time - this.lastSpecial > this.specialCooldown) {
+      this.lastSpecial = time;
+      this.cameras.main.flash(300, 255, 200, 0);
+      this.cameras.main.shake(400, 0.02);
+      this._floatText(p.x, p.y - 80, '💥 TARIFF STORM!', '#ffdd44', 28);
+      this.enemies.forEach(e => {
+        if (!e.sprite.active) return;
+        const dx = Math.abs(this.player.x - e.sprite.x);
+        if (dx < 700) {
+          e.hp -= 60;
+          e.sprite.setTint(0xff8800);
+          this.time.delayedCall(200, () => { if (e.sprite.active) e.sprite.clearTint(); });
+          this._floatText(e.sprite.x, e.sprite.y - 80, '-60 STORM!', '#ff8800', 20);
+          if (e.hp <= 0) this._killEnemy(e);
+        }
+      });
     }
 
     // Bullet (X) — faster, less damage
     if (doBullet && time - this.lastBullet > 280) {
       this.lastBullet = time;
       const fx = p.x + (p.flipX ? -44 : 44);
-      this._spawnPlayerBullet('tx-bullet', fx, p.y - 24, p.flipX ? -1 : 1, 720, 80, 15, '●', '#ffffff');
+      this._spawnPlayerBullet('tx-bullet', fx, p.y - 24, p.flipX ? -1 : 1, this.rageMode ? 1000 : 720, 80, this.rageMode ? 30 : 15, '●', '#ffffff');
     }
   }
 
@@ -575,6 +749,7 @@ class GameScene extends Phaser.Scene {
 
   _onPlayerHit(player, bullet) {
     if (!bullet.active) return;
+    if (player._shielded) { this._destroyBullet(bullet); this._floatText(player.x, player.y-55, 'BLOCKED!', '#44ffff', 18); return; }
     const dmg = bullet.getData('dmg') || 10;
     this._destroyBullet(bullet);
 
@@ -598,6 +773,21 @@ class GameScene extends Phaser.Scene {
     enemySprite.setTint(0xff1111);
     this.time.delayedCall(120, () => { if (enemySprite.active) enemySprite.clearTint(); });
     this._floatText(enemySprite.x, enemySprite.y - 90, `-${dmg}`, '#ffff44', 18);
+
+    // Poison dot
+    if (bullet.getData('poison') && !e._poisoned) {
+      e._poisoned = true;
+      e.sprite.setTint(0x44ff44);
+      let ticks = 0;
+      const poi = this.time.addEvent({ delay: 600, repeat: 4, callback: () => {
+        if (!e.sprite.active) return;
+        e.hp -= 5;
+        this._floatText(e.sprite.x, e.sprite.y - 70, '☠ -5', '#44ff88', 14);
+        if (e.hp <= 0) { this._killEnemy(e); poi.remove(); }
+        ticks++;
+        if (ticks >= 4) { e._poisoned = false; if (e.sprite.active) e.sprite.clearTint(); }
+      }});
+    }
 
     if (e.hp <= 0) this._killEnemy(e);
   }
@@ -630,6 +820,19 @@ class GameScene extends Phaser.Scene {
     if (idx !== -1) this.enemies.splice(idx, 1);
 
     sp.destroy();
+
+    // Combo system
+    this.combo = (this.combo || 0) + 1;
+    if (this.comboTimer) this.comboTimer.remove();
+    this.comboTimer = this.time.delayedCall(3000, () => { this.combo = 0; });
+    if (this.combo > 1) {
+      const bonus = this.combo * 50;
+      this.score += bonus;
+      this._floatText(sp.x, sp.y - 80, this.combo + 'x COMBO! +' + bonus, '#ff44ff', 24);
+    }
+
+    // Power-up drop (30% chance)
+    if (Math.random() < 0.3) this._spawnPowerup(sp.x, sp.y);
 
     if (e.def.isBoss) {
       this.time.delayedCall(1000, () => this._triggerGameOver(true));
@@ -667,7 +870,23 @@ class GameScene extends Phaser.Scene {
     this.hpFill.setFillStyle(pct > 0.5 ? 0x33cc44 : pct > 0.25 ? 0xffaa00 : 0xff2200);
     this.hpTxt.setText(Math.ceil(this.playerHp));
     this.scoreTxt.setText(`SCORE: ${this.score}`);
-    this.tariffTxt.setText(`💰 TARIFFS: ${this.tariffsLaunched}`);
+    this.tariffTxt.setText('💰 TARIFFS: ' + this.tariffsLaunched);
+    if (this.combo > 1) {
+      this.comboTxt.setText(this.combo + 'x COMBO!');
+      this.comboTxt.setAlpha(1);
+    } else {
+      this.comboTxt.setAlpha(0);
+    }
+    const bRemain = Math.max(0, 3500 - (this.game.loop.now - this.lastBoomerang));
+    const scRemain = Math.max(0, this.specialCooldown - (this.game.loop.now - this.lastSpecial));
+    this.specialTxt.setText(scRemain > 0 ? 'S: ' + Math.ceil(scRemain/1000) + 's' : 'S: READY ✨');
+    this.specialTxt.setFill(scRemain > 0 ? '#886688' : '#44ffff');
+    // rage indicator on scoreboard
+    if (this.rageMode) {
+      this.scoreTxt.setFill('#ff4400');
+    } else {
+      this.scoreTxt.setFill('#ffdd44');
+    }
   }
 
   // ── Game Over ──────────────────────────────────────────────────────────────
